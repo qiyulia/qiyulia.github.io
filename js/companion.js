@@ -245,7 +245,7 @@
       enabled: true,
     };
     App.state.cards.push(card);
-    App.save();
+    App.saveNow('cards');
     if (App.renderCards) App.renderCards();
 
     if (qNode) qNode.value = '';
@@ -1304,7 +1304,7 @@
     if (input) input.value = '';
     /* 新地点先选中，直接点地图就能定它的点 */
     locPlaceTarget = card.id;
-    App.save();
+    App.saveNow('cards');
     renderLocation();
     App.toast(loc.enabled
       ? '点地图给「' + card.text + '」选个位置'

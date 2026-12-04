@@ -1,4 +1,4 @@
-window.__SHIYI_B_store='20261121-contract27';
+window.__SHIYI_B_store='20261121-contract28';
 /* 状态存储与通用工具 */
 (function () {
   const App = (window.App = window.App || {});
@@ -219,12 +219,20 @@ window.__SHIYI_B_store='20261121-contract27';
       let dirty = false;
       const now = Date.now();
       Object.keys(LAZY_MODULES).forEach(function (name) {
-        /* 没加载的模块绝不能写：那时内存里是空壳，写进去会覆盖真实存档 */
-        if (!lazyLoaded[name]) return;
-        /* 签名没变 = 已确认落盘，不用再占位 */
-        if (lazySignatures[name] === moduleSignature(name)) return;
-        snap.modules[name] = { savedAt: now, data: modulePayload(name, App.state) };
-        dirty = true;
+        if (lazyLoaded[name]) {
+          /* 签名没变 = 已确认落盘，不用再占位 */
+          if (lazySignatures[name] === moduleSignature(name)) return;
+          snap.modules[name] = { savedAt: now, data: modulePayload(name, App.state) };
+          dirty = true;
+        } else if (moduleHasPending(name)) {
+          /* 聊天里「同意收进字卡库」、地点页加地点等入口，是在字卡模块
+             还没加载时直接往空壳里写新内容的。这时不能整份取代，
+             只存增量，启动时按 id 合并回旧记录。 */
+          snap.modules[name] = {
+            savedAt: now, partial: true, data: modulePayload(name, App.state)
+          };
+          dirty = true;
+        }
       });
       if (dirty) localStorage.setItem(PENDING_KEY, JSON.stringify(snap));
     } catch (e) {}
@@ -259,7 +267,15 @@ window.__SHIYI_B_store='20261121-contract27';
           ':' + String(item.text || '').length;
       }
       if (field === 'mail') return (item.id || '') + ':' + (item.fav ? 1 : 0) + (item.read ? 1 : 0);
-      if (field === 'cards') return (item.id || '') + ':' + (item.enabled === false ? 0 : 1) + ':' + (item.owner || '');
+      /* 字卡的任何改动都要能触发落盘：文字、触发词、分类、情绪、语音、
+         追加设置、启用状态、归属全算进去。以前只看 id/启用/归属，
+         单独改一句话或触发词时签名不变 → 不写镜像也不写库 → 刷新就丢。 */
+      if (field === 'cards') return JSON.stringify([
+        item.id || '', item.enabled === false ? 0 : 1, item.owner || '',
+        item.text || '', item.category || '', item.trigger || '', item.emotion || '',
+        item.audio || '', item.parentId || '', item.kind || '', item.delaySec || '',
+        item.builtin ? 1 : 0, item.quizCat || '', item.quizAnswer || '', item.place || ''
+      ]);
       if (field === 'anniversaries') return (item.id || '') + ':' + (item.date || '') + ':' + (item.name || '');
       if (field === 'reminders') return (item.id || '') + ':' + (item.done ? 1 : 0) + ':' + (item.date || '') + (item.time || '');
       return String(item.id || '');
@@ -475,6 +491,20 @@ window.__SHIYI_B_store='20261121-contract27';
     const roll = st.taRoll || (st.taRoll = {});
     roll[key] = Date.now();
     App.save();
+  };
+
+  /* 卡片这类「用户刚点完保存就想刷新」的入口专用：
+     先把该模块的已落盘签名作废（保证镜像一定写），再同步留底 + 紧急落盘。 */
+  App.markLazyDirty = function (field) {
+    Object.keys(LAZY_MODULES).forEach(function (name) {
+      if (LAZY_MODULES[name].indexOf(field) !== -1) delete lazySignatures[name];
+    });
+  };
+
+  App.saveNow = function (field) {
+    if (field) App.markLazyDirty(field);
+    App.save();
+    App.flushSave();
   };
 
   App.flushSave = function () {
@@ -1690,6 +1720,17 @@ window.__SHIYI_B_store='20261121-contract27';
     return result;
   }
 
+  /* 把「库里旧记录」和「未加载时留下的增量镜像」合成一份完整数据 */
+  function mergeTwoPayloads(name, stored, delta) {
+    const result = {};
+    LAZY_MODULES[name].forEach(function (field) {
+      const empty = emptyLazyField(field);
+      const current = delta && delta[field] !== undefined ? delta[field] : empty;
+      result[field] = mergeLazyValue(stored && stored[field], current, empty);
+    });
+    return result;
+  }
+
   App.isModuleLoaded = function (name) { return !lazyEnabled || !!lazyLoaded[name]; };
   App.isChatLoaded = function (id) { return !lazyEnabled || !!chatLoaded[id]; };
 
@@ -1715,7 +1756,9 @@ window.__SHIYI_B_store='20261121-contract27';
       const snap = readPendingMirror();
       const m = snap && snap.modules && snap.modules[name];
       const fromMirror = !!(m && Number(m.savedAt) > Number(rec.savedAt || 0));
-      const data = fromMirror ? m.data : rec.data;
+      const data = fromMirror
+        ? (m.partial ? mergeTwoPayloads(name, rec.data, m.data) : m.data)
+        : rec.data;
 
       const hadPending = moduleHasPending(name);
       const merged = mergeModulePayload(name, data);

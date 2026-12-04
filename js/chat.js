@@ -1,4 +1,4 @@
-window.__SHIYI_B_chat='20261121-contract27';
+window.__SHIYI_B_chat='20261121-contract28';
 /* 聊天与字卡触发回复 */
 (function () {
   const App = window.App;
@@ -2355,7 +2355,7 @@ window.__SHIYI_B_chat='20261121-contract27';
         });
       }
     }
-    App.save();
+    App.saveNow('cards');
     App.renderChat();
     if (App.renderCards) App.renderCards();
     App.toast(accept ? '已加入字卡库 · 聊天' : '已拒绝加入字卡');

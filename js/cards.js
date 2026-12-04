@@ -205,7 +205,7 @@
     });
     dropBuiltin.forEach(function (id) { App.markBuiltinRemoved(id, contactId); });
     if (removed) {
-      App.save();
+      App.saveNow('cards');
       App.renderCards();
       App.renderDesktop();
     }
@@ -333,7 +333,7 @@
           return !(c.category === '追加' && c.parentId === card.id);
         });
       }
-      App.save();
+      App.saveNow('cards');
       App.renderCards();
       App.renderDesktop();
       App.toast('已删除字卡');
@@ -398,7 +398,7 @@
         added++;
       });
 
-      App.save();
+      App.saveNow('cards');
       App.renderCards();
       App.renderDesktop();
       App.toast('已导入 ' + added + ' 条，去重 ' + duplicated + ' 条');
@@ -446,7 +446,7 @@
       card.trigger = mergeTriggers(card.trigger, value);
       count++;
     });
-    App.save();
+    App.saveNow('cards');
     App.renderDesktop();
     exitBatch();
     App.toast('已为 ' + count + ' 张字卡追加触发词');
@@ -482,7 +482,7 @@
       const text = String(c.text || '').trim();
       return !text || !builtinTexts[(c.category || '') + '|' + text];
     });
-    App.save();
+    App.saveNow('cards');
     App.renderCards();
     App.renderDesktop();
     App.toast(restored ? '已恢复 ' + restored + ' 张内置字卡' : (added ? '已补齐 ' + added + ' 张内置字卡' : '内置字卡都在'));
@@ -626,7 +626,7 @@
         });
       }
 
-      App.save();
+      App.saveNow('cards');
       dialog.close();
       App.renderCards();
       App.renderDesktop();
@@ -730,7 +730,7 @@
       const card = findCard(toggle.dataset.toggle);
       if (!card) return;
       card.enabled = toggle.checked;
-      App.save();
+      App.saveNow('cards');
       App.renderCards();
       App.renderDesktop();
     });
